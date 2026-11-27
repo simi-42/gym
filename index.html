@@ -34,7 +34,8 @@ h2 { font-size: 16px; margin: 0 0 4px; }
 .banner { background: var(--surface); box-shadow: 0 0 0 1px var(--ring); border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 12px; margin-top: 12px; font-size: 13px; }
 
 /* filter bar */
-.filters { position: sticky; top: 0; z-index: 5; background: var(--page); padding: 10px 0; margin-top: 8px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; border-bottom: 1px solid var(--grid); }
+@media (min-width: 900px) { .filters { position: sticky; top: 0; z-index: 5; } }
+.filters { background: var(--page); padding: 10px 0; margin-top: 8px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; border-bottom: 1px solid var(--grid); }
 .fgroup { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .flabel { color: var(--ink2); font-size: 12px; margin-right: 2px; }
 .seg { display: inline-flex; background: var(--surface); box-shadow: 0 0 0 1px var(--ring); border-radius: 8px; padding: 2px; }
@@ -124,7 +125,7 @@ footer a { color: inherit; }
 
   <section class="card">
     <h2>Weekly heatmap</h2>
-    <p class="note">Average occupancy by weekday and time of day (Budapest time). Darker = busier. Hover a cell for details. The outlined cell is now.</p>
+    <p class="note">Average occupancy by weekday and time of day (Budapest time). Color scale below: left = empty, right = busy. Hover or tap a cell for details. The outlined cell is now.</p>
     <div class="hms" id="hms"></div>
     <div class="legend" id="hm-legend"></div>
   </section>
@@ -156,7 +157,7 @@ footer a { color: inherit; }
 
   <section class="card">
     <h2>All gyms at a glance</h2>
-    <p class="note">For the selected period, at hourly resolution, counting opening hours only.</p>
+    <p class="note" id="ov-note"></p>
     <div class="scroll"><table class="ov" id="ov"></table></div>
   </section>
 
@@ -180,7 +181,7 @@ const HOURS = { gym: STD, candy: STD, corner: STD, crush: { wk: [360, 1380], we:
 const HOURS_TEXT = { gym: 'Mon–Fri 06:30–22:30, Sat–Sun 08:00–22:00', candy: 'Mon–Fri 06:30–22:30, Sat–Sun 08:00–22:00', corner: 'Mon–Fri 06:30–22:30, Sat–Sun 08:00–22:00', crush: 'Daily 06:00–23:00' };
 
 const SEQ_LIGHT = ['#cce3fd', '#b6d5f8', '#9dc8f7', '#84b9f3', '#6aabf1', '#519ced', '#338ced', '#257de0', '#2370cd', '#1b64be', '#1757ac', '#0f4a96', '#0e3d7e'];
-const SEQ_DARK = SEQ_LIGHT.slice().reverse();
+const SEQ_DARK = ['#1c2a3d', '#183a66', '#1757ac', '#2370cd', '#338ced', '#519ced', '#84b9f3', '#b6d5f8']; // low end recedes into the dark surface
 const DIV_LIGHT = { mid: '#efefef', neg: ['#efefef', '#b6d5f8', '#6aabf1', '#257de0', '#0f4a96'], pos: ['#efefef', '#f7bcbc', '#f28b8b', '#ec4647', '#b32f30'] };
 const DIV_DARK = { mid: '#383838', neg: ['#383838', '#1d4a85', '#2370cd', '#519ced', '#9dc8f7'], pos: ['#383838', '#7a2f30', '#c23b3c', '#eb6263', '#f5a5a5'] };
 
@@ -529,6 +530,7 @@ function renderOverview() {
       const d = Math.floor(k / 10000), b = k % 10000;
       if (!isOpen(g, d, b, 60)) continue;
       sum += a.sum; n += a.n;
+      if (b < state.btFrom * 60 || b + 60 > state.btTo * 60) continue; // quietest/busiest only within the chosen hours
       if (!lo || a.avg < lo.a.avg) lo = { d, b, a };
       if (!hi || a.avg > hi.a.avg) hi = { d, b, a };
     }
@@ -538,6 +540,7 @@ function renderOverview() {
       <td class="num">${now == null ? '–' : now + '%'}</td><td class="num">${n ? pct(sum / n) : '–'}</td>
       <td>${slot(lo)}</td><td>${slot(hi)}</td><td class="muted">${HOURS_TEXT[g] || '0–24'}</td></tr>`;
   }).join('');
+  $('ov-note').textContent = `For the selected period, counting opening hours only. Quietest and busiest hour use the "Best times" hours (${String(state.btFrom).padStart(2, '0')}:00–${String(state.btTo).padStart(2, '0')}:00).`;
   $('ov').innerHTML = `<tr><th>Gym</th><th class="num">Now</th><th class="num">Average</th><th>Quietest hour</th><th>Busiest hour</th><th>Hours</th></tr>${rowsHtml}`;
 }
 
