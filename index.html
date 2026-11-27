@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gym occupancy · Budapest</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+  --good: #006c10; --accent: #257de0; --closed: #f1f1f1; --closed-stripe: #e4e4e4;
+  --s-lotus: #257de0; --s-onlygirls: #f47230; --s-gym: #00b894; --s-candyland: #f2a600;
+  --s-candy: #ee7fac; --s-corner: #008a17; --s-crush: #6a4ce2; --s-spirit: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+    --good: #53c556; --accent: #338ced; --closed: #202020; --closed-stripe: #2a2a2a;
+    --s-lotus: #338ced; --s-onlygirls: #e76624; --s-gym: #00a888; --s-candyland: #d28e05;
+    --s-candy: #e24d8b; --s-corner: #0aac23; --s-crush: #9887ef; --s-spirit: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+h2 { font-size: 16px; margin: 0 0 4px; }
+.sub { color: var(--ink2); margin: 0; }
+.card { background: var(--surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--ring); padding: 16px; margin-top: 16px; }
+.note { color: var(--ink2); font-size: 13px; margin: 4px 0 12px; }
+.banner { background: var(--surface); box-shadow: 0 0 0 1px var(--ring); border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 12px; margin-top: 12px; font-size: 13px; }
+
+/* filter bar */
+.filters { position: sticky; top: 0; z-index: 5; background: var(--page); padding: 10px 0; margin-top: 8px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; border-bottom: 1px solid var(--grid); }
+.fgroup { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.flabel { color: var(--ink2); font-size: 12px; margin-right: 2px; }
+.seg { display: inline-flex; background: var(--surface); box-shadow: 0 0 0 1px var(--ring); border-radius: 8px; padding: 2px; }
+.seg button, .chip { font: inherit; font-size: 13px; color: var(--ink); background: none; border: 0; border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.chip { background: var(--surface); box-shadow: 0 0 0 1px var(--ring); border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
+.chip[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); font-weight: 600; }
+.chip[aria-pressed="false"] { color: var(--ink2); }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.star { color: var(--ink2); font-size: 11px; }
+
+/* now tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 10px; }
+.tile { background: var(--surface); border-radius: 10px; box-shadow: 0 0 0 1px var(--ring); padding: 10px 12px; }
+.tile.hi { box-shadow: 0 0 0 2px var(--ink); grid-column: span 2; }
+.tile .name { font-size: 12px; color: var(--ink2); display: flex; align-items: center; gap: 6px; }
+.tile .val { font-size: 28px; font-weight: 650; line-height: 1.15; margin-top: 2px; }
+.tile.hi .val { font-size: 38px; }
+.tile .delta { font-size: 12px; color: var(--ink2); }
+.tile .delta.down { color: var(--good); }
+
+/* heatmaps */
+.hms { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin-top: 8px; }
+.hm h3 { font-size: 14px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+.hm h3 .hrs { font-weight: 400; color: var(--ink2); font-size: 12px; }
+.grid { display: grid; grid-template-columns: 40px repeat(7, 1fr); column-gap: 2px; row-gap: var(--gap); }
+.grid .dh { font-size: 11px; color: var(--ink2); text-align: center; padding-bottom: 3px; }
+.grid .dh.today { color: var(--ink); font-weight: 700; }
+.grid .tl { font-size: 10px; color: var(--ink2); text-align: right; padding-right: 6px; line-height: 1; font-variant-numeric: tabular-nums; height: var(--rowh); display: flex; align-items: center; justify-content: flex-end; }
+.c { height: var(--rowh); border-radius: 2px; font-size: 10px; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; cursor: default; }
+.c.nodata { box-shadow: inset 0 0 0 1px var(--grid); }
+.c.closed { background: repeating-linear-gradient(135deg, var(--closed) 0 4px, var(--closed-stripe) 4px 6px); }
+.c.now { outline: 2px solid var(--ink); outline-offset: 1px; position: relative; z-index: 1; }
+.legend { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--ink2); margin-top: 10px; }
+.scale { display: inline-flex; align-items: center; gap: 6px; }
+.scale .bar { width: 140px; height: 10px; border-radius: 3px; }
+.lg-box { width: 14px; height: 10px; border-radius: 2px; display: inline-block; vertical-align: -1px; margin-right: 4px; }
+.toggle { font-size: 12px; color: var(--ink2); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+
+/* best times */
+.bt-controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 8px 0 12px; }
+select { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); border: 0; box-shadow: 0 0 0 1px var(--ring); border-radius: 6px; padding: 3px 6px; }
+.bt { width: 100%; border-collapse: collapse; }
+.bt td, .bt th { padding: 6px 8px; border-bottom: 1px solid var(--grid); text-align: left; font-size: 13px; }
+.bt th { color: var(--ink2); font-weight: 500; font-size: 12px; }
+.bt .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.bt .barcell { width: 40%; }
+.hbar { height: 8px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.muted { color: var(--ink2); font-size: 12px; }
+
+/* line chart */
+.chartwrap { position: relative; margin-top: 8px; }
+svg text { fill: var(--ink2); font-size: 11px; font-family: inherit; }
+svg .dl { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.tip { position: fixed; pointer-events: none; z-index: 20; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ring), 0 4px 16px rgba(0,0,0,0.15); border-radius: 8px; padding: 7px 9px; font-size: 12px; line-height: 1.4; max-width: 260px; display: none; }
+.tip b { font-weight: 650; }
+.tip .row { display: flex; align-items: center; gap: 6px; }
+
+/* overview table */
+.ov { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.ov th, .ov td { padding: 7px 8px; border-bottom: 1px solid var(--grid); text-align: left; font-size: 13px; }
+.ov th { color: var(--ink2); font-weight: 500; font-size: 12px; }
+.ov td.num { font-variant-numeric: tabular-nums; text-align: right; }
+.ov tr.hi td { font-weight: 600; }
+.scroll { overflow-x: auto; }
+footer { color: var(--ink2); font-size: 12px; margin-top: 24px; }
+footer a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gym occupancy</h1>
+  <p class="sub" id="status">Loading…</p>
+  <div id="banner"></div>
+
+  <div class="filters" role="toolbar" aria-label="Filters">
+    <div class="fgroup"><span class="flabel">Gyms</span><span id="f-gyms" class="fgroup"></span></div>
+    <div class="fgroup"><span class="flabel">Period</span><span class="seg" id="f-period"></span></div>
+    <div class="fgroup"><span class="flabel">Resolution</span><span class="seg" id="f-res"></span></div>
+  </div>
+
+  <section class="card">
+    <h2>Right now</h2>
+    <p class="note">Latest reading per gym, compared with the usual level for this weekday and hour in the selected period.</p>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section class="card">
+    <h2>Weekly heatmap</h2>
+    <p class="note">Average occupancy by weekday and time of day (Budapest time). Darker = busier. Hover a cell for details. The outlined cell is now.</p>
+    <div class="hms" id="hms"></div>
+    <div class="legend" id="hm-legend"></div>
+  </section>
+
+  <section class="card" id="diff-card" hidden>
+    <h2 id="diff-title">Which one is emptier?</h2>
+    <p class="note" id="diff-note"></p>
+    <div class="hms" id="diff"></div>
+    <div class="legend" id="diff-legend"></div>
+  </section>
+
+  <section class="card">
+    <h2>Best times to go</h2>
+    <p class="note">Quietest slots for the selected gyms, ranked by average occupancy.</p>
+    <div class="bt-controls">
+      <div class="fgroup"><span class="flabel">Days</span><span class="seg" id="bt-days"></span><span class="seg" id="bt-preset"></span></div>
+      <div class="fgroup"><span class="flabel">Between</span><select id="bt-from" aria-label="From"></select><span class="muted">and</span><select id="bt-to" aria-label="To"></select></div>
+    </div>
+    <div class="scroll"><table class="bt" id="bt"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Typical day</h2>
+    <p class="note" id="td-note">Average occupancy through the day. On today's weekday, dots show today's actual readings.</p>
+    <div class="fgroup"><span class="flabel">Weekday</span><span class="seg" id="td-day"></span></div>
+    <div class="chartwrap" id="td"></div>
+    <div class="legend" id="td-legend"></div>
+  </section>
+
+  <section class="card">
+    <h2>All gyms at a glance</h2>
+    <p class="note">For the selected period, at hourly resolution, counting opening hours only.</p>
+    <div class="scroll"><table class="ov" id="ov"></table></div>
+  </section>
+
+  <footer>
+    Data: <a href="https://budapestgym.com/gymradar/">GymRadar</a>, logged every 15 minutes by GitHub Actions.
+    <a href="data/occupancy.csv">Download CSV</a> · <a href="https://github.com/simi-42/gym">Repo</a>
+  </footer>
+</main>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+const RAW_URL = 'https://raw.githubusercontent.com/simi-42/gym/main/data/occupancy.csv';
+const LOCAL_URL = 'data/occupancy.csv';
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const ORDER = ['lotus', 'onlygirls', 'gym', 'candyland', 'candy', 'corner', 'crush', 'spirit'];
+const NAMES = { lotus: 'Lotus', onlygirls: 'OnlyGirls', gym: 'GYM', candyland: 'Candyland', candy: 'Candy', corner: 'Corner', crush: 'Crush', spirit: 'Spirit' };
+const STAR = new Set(['lotus', 'onlygirls']);
+// Opening hours in minutes from midnight. Gyms not listed are open 0-24.
+const STD = { wk: [390, 1350], we: [480, 1320] };
+const HOURS = { gym: STD, candy: STD, corner: STD, crush: { wk: [360, 1380], we: [360, 1380] } };
+const HOURS_TEXT = { gym: 'Mon–Fri 06:30–22:30, Sat–Sun 08:00–22:00', candy: 'Mon–Fri 06:30–22:30, Sat–Sun 08:00–22:00', corner: 'Mon–Fri 06:30–22:30, Sat–Sun 08:00–22:00', crush: 'Daily 06:00–23:00' };
+
+const SEQ_LIGHT = ['#cce3fd', '#b6d5f8', '#9dc8f7', '#84b9f3', '#6aabf1', '#519ced', '#338ced', '#257de0', '#2370cd', '#1b64be', '#1757ac', '#0f4a96', '#0e3d7e'];
+const SEQ_DARK = SEQ_LIGHT.slice().reverse();
+const DIV_LIGHT = { mid: '#efefef', neg: ['#efefef', '#b6d5f8', '#6aabf1', '#257de0', '#0f4a96'], pos: ['#efefef', '#f7bcbc', '#f28b8b', '#ec4647', '#b32f30'] };
+const DIV_DARK = { mid: '#383838', neg: ['#383838', '#1d4a85', '#2370cd', '#519ced', '#9dc8f7'], pos: ['#383838', '#7a2f30', '#c23b3c', '#eb6263', '#f5a5a5'] };
+
+const DEFAULTS = { gyms: ['lotus', 'onlygirls'], period: 28, res: 60, numbers: false, tdDay: null, btDays: [0, 1, 2, 3, 4, 5, 6], btFrom: 6, btTo: 22 };
+let state = Object.assign({}, DEFAULTS, loadState());
+let DATA = null; // { gyms, recs }
+
+/* ---------- utils ---------- */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const isDark = () => matchMedia('(prefers-color-scheme: dark)').matches;
+const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const color = (g) => cssVar('--s-' + g) || '#888888';
+const name = (g) => NAMES[g] || g;
+const hhmm = (m) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const range = (b, res) => hhmm(b) + '–' + (b + res >= 1440 ? '24:00' : hhmm(b + res));
+const pct = (x) => Math.round(x) + '%';
+
+function loadState() { try { return JSON.parse(localStorage.getItem('gymdash') || '{}'); } catch (e) { return {}; } }
+function saveState() { try { localStorage.setItem('gymdash', JSON.stringify(state)); } catch (e) {} }
+
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function mix(a, b, f) { const pa = hexRgb(a), pb = hexRgb(b); return pa.map((x, i) => Math.round(x + (pb[i] - x) * f)); }
+function ramp(stops, t) {
+  t = Math.max(0, Math.min(1, t));
+  const p = t * (stops.length - 1), i = Math.min(Math.floor(p), stops.length - 2);
+  return mix(stops[i], stops[i + 1], p - i);
+}
+const rgb = (c) => `rgb(${c.join(',')})`;
+function inkOn(c) { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 0.4 ? '#191919' : '#ffffff'; }
+function seqColor(t) { return ramp(isDark() ? SEQ_DARK : SEQ_LIGHT, t); }
+function divColor(t) { const d = isDark() ? DIV_DARK : DIV_LIGHT; return t < 0 ? ramp(d.neg, -t) : ramp(d.pos, t); }
+
+function bpNow() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Budapest', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, day: DAYS.indexOf(p.weekday), min: Number(p.hour) * 60 + Number(p.minute) };
+}
+function addDays(d, n) { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+
+function isOpen(g, day, start, len) {
+  const h = HOURS[g]; if (!h) return true;
+  const [o, c] = day < 5 ? h.wk : h.we;
+  return start < c && start + len > o;
+}
+
+/* ---------- data ---------- */
+function parse(text) {
+  const lines = text.trim().split(/\r?\n/);
+  const head = lines[0].split(',');
+  const cols = head.slice(4);
+  const recs = [];
+  for (const line of lines.slice(1)) {
+    const c = line.split(',');
+    const day = DAYS.indexOf(c[2]);
+    if (day < 0 || !c[3]) continue;
+    const [hh, mm] = c[3].split(':').map(Number);
+    const v = {};
+    cols.forEach((g, i) => { const s = c[4 + i]; v[g] = (s === undefined || s === '') ? null : Number(s); });
+    recs.push({ utc: c[0], date: c[1], day, min: hh * 60 + mm, v });
+  }
+  recs.sort((a, b) => a.utc < b.utc ? -1 : 1);
+  const gyms = ORDER.filter((g) => cols.includes(g)).concat(cols.filter((g) => !ORDER.includes(g)));
+  return { gyms, recs };
+}
+
+async function fetchCsv() {
+  for (const url of [RAW_URL, LOCAL_URL]) {
+    try {
+      const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) return await r.text();
+    } catch (e) { /* try next */ }
+  }
+  throw new Error('Could not load data');
+}
+
+function periodRecs() {
+  const recs = DATA.recs; if (!recs.length || !state.period) return recs;
+  const cut = addDays(recs[recs.length - 1].date, -(state.period - 1));
+  return recs.filter((r) => r.date >= cut);
+}
+
+// Map key = day * 10000 + bucketStartMinute
+function agg(recs, g, res, keep) {
+  const m = new Map();
+  for (const r of recs) {
+    if (keep && !keep(r)) continue;
+    const x = r.v[g]; if (x == null) continue;
+    const k = r.day * 10000 + Math.floor(r.min / res) * res;
+    let a = m.get(k);
+    if (!a) { a = { sum: 0, n: 0, min: x, max: x }; m.set(k, a); }
+    a.sum += x; a.n++; if (x < a.min) a.min = x; if (x > a.max) a.max = x;
+  }
+  for (const a of m.values()) a.avg = a.sum / a.n;
+  return m;
+}
+
+/* ---------- controls ---------- */
+function seg(el, options, current, onPick) {
+  el.innerHTML = options.map(([v, label]) => `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(current)}">${label}</button>`).join('');
+  el.onclick = (e) => { const b = e.target.closest('button'); if (b) onPick(b.dataset.v); };
+}
+
+function renderControls() {
+  $('f-gyms').innerHTML = DATA.gyms.map((g) => `<button type="button" class="chip" data-g="${g}" aria-pressed="${state.gyms.includes(g)}"><span class="sw" style="background:${color(g)}"></span>${esc(name(g))}${STAR.has(g) ? ' <span class="star">★</span>' : ''}</button>`).join('');
+  $('f-gyms').onclick = (e) => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    const g = b.dataset.g;
+    state.gyms = state.gyms.includes(g) ? state.gyms.filter((x) => x !== g) : DATA.gyms.filter((x) => x === g || state.gyms.includes(x));
+    update();
+  };
+  seg($('f-period'), [[14, '2 wk'], [28, '4 wk'], [56, '8 wk'], [0, 'All']], state.period, (v) => { state.period = Number(v); update(); });
+  seg($('f-res'), [[60, '1 h'], [30, '30 min'], [15, '15 min']], state.res, (v) => { state.res = Number(v); update(); });
+
+  const today = bpNow().day;
+  const td = state.tdDay == null ? today : state.tdDay;
+  seg($('td-day'), DAYS.map((d, i) => [i, d + (i === today ? ' •' : '')]), td, (v) => { state.tdDay = Number(v); update(); });
+
+  $('bt-days').innerHTML = DAYS.map((d, i) => `<button type="button" data-v="${i}" aria-pressed="${state.btDays.includes(i)}">${d}</button>`).join('');
+  $('bt-days').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const i = Number(b.dataset.v);
+    state.btDays = state.btDays.includes(i) ? state.btDays.filter((x) => x !== i) : state.btDays.concat(i).sort();
+    update();
+  };
+  seg($('bt-preset'), [['wk', 'Weekdays'], ['we', 'Weekend'], ['all', 'All']], '', (v) => {
+    state.btDays = v === 'wk' ? [0, 1, 2, 3, 4] : v === 'we' ? [5, 6] : [0, 1, 2, 3, 4, 5, 6];
+    update();
+  });
+  const opts = (sel) => Array.from({ length: 25 }, (_, h) => `<option value="${h}"${h === sel ? ' selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
+  $('bt-from').innerHTML = opts(state.btFrom);
+  $('bt-to').innerHTML = opts(state.btTo);
+  $('bt-from').onchange = (e) => { state.btFrom = Number(e.target.value); update(); };
+  $('bt-to').onchange = (e) => { state.btTo = Number(e.target.value); update(); };
+}
+
+/* ---------- sections ---------- */
+function renderStatus() {
+  const recs = DATA.recs;
+  if (!recs.length) { $('status').textContent = 'No data yet.'; return; }
+  const last = recs[recs.length - 1];
+  const days = new Set(recs.map((r) => r.date)).size;
+  $('status').textContent = `Last reading ${DAYS[last.day]} ${last.date} ${hhmm(last.min)} · ${recs.length} readings over ${days} day${days === 1 ? '' : 's'} · since ${recs[0].date}`;
+  $('banner').innerHTML = DEMO
+    ? '<div class="banner"><b>DEMO: made-up data</b> to preview the layout. <a href="./">Open the real dashboard</a>.</div>'
+    : days < 14
+    ? `<div class="banner">Still collecting. Patterns get reliable after about 2 weeks of data (${days} so far). Empty cells mean no readings yet.</div>`
+    : '';
+}
+
+function renderTiles() {
+  const recs = DATA.recs; const last = recs[recs.length - 1];
+  const base = periodRecs().filter((r) => r.date !== last.date);
+  const order = DATA.gyms.filter((g) => STAR.has(g)).concat(DATA.gyms.filter((g) => !STAR.has(g)));
+  $('tiles').innerHTML = order.map((g) => {
+    const v = last.v[g];
+    const open = isOpen(g, last.day, last.min, 15);
+    const typ = agg(base, g, 60).get(last.day * 10000 + Math.floor(last.min / 60) * 60);
+    let delta = 'no baseline yet', cls = '';
+    if (!open && !v) delta = 'closed';
+    else if (v == null) delta = 'no reading';
+    else if (typ) {
+      const d = Math.round(v - typ.avg);
+      if (Math.abs(d) < 3) delta = `≈ usual (${pct(typ.avg)})`;
+      else if (d < 0) { delta = `▼ ${-d} below usual (${pct(typ.avg)})`; cls = 'down'; }
+      else delta = `▲ ${d} above usual (${pct(typ.avg)})`;
+    }
+    return `<div class="tile${STAR.has(g) ? ' hi' : ''}">
+      <div class="name"><span class="sw" style="background:${color(g)}"></span>${esc(name(g))}${STAR.has(g) ? ' ★' : ''}</div>
+      <div class="val">${v == null ? '–' : v + '%'}</div>
+      <div class="delta ${cls}">${delta}</div></div>`;
+  }).join('');
+}
+
+function heatRows(gyms, res) {
+  const rows = [];
+  for (let b = 0; b < 1440; b += res) if (gyms.some((g) => DAYS.some((_, d) => isOpen(g, d, b, res)))) rows.push(b);
+  return rows;
+}
+
+function gridHtml(gyms, rows, res, cellFn) {
+  const now = bpNow();
+  const nowB = Math.floor(now.min / res) * res;
+  const showLabel = (b) => res === 60 ? true : res === 30 ? b % 120 === 0 : b % 180 === 0;
+  let h = `<div class="grid" style="--rowh:${res === 60 ? 20 : res === 30 ? 12 : 7}px;--gap:${res === 15 ? 1 : 2}px"><div></div>`;
+  h += DAYS.map((d, i) => `<div class="dh${i === now.day ? ' today' : ''}">${d}</div>`).join('');
+  for (const b of rows) {
+    h += `<div class="tl">${showLabel(b) ? hhmm(b) : ''}</div>`;
+    for (let d = 0; d < 7; d++) h += cellFn(d, b, d === now.day && b === nowB);
+  }
+  return h + '</div>';
+}
+
+function renderHeatmaps() {
+  const res = state.res, recs = periodRecs(), gyms = state.gyms;
+  if (!gyms.length) { $('hms').innerHTML = '<p class="muted">Pick at least one gym above.</p>'; $('hm-legend').innerHTML = ''; return; }
+  const maps = Object.fromEntries(gyms.map((g) => [g, agg(recs, g, res)]));
+  let max = 0; for (const m of Object.values(maps)) for (const a of m.values()) max = Math.max(max, a.avg);
+  const top = Math.max(20, Math.ceil(max / 10) * 10);
+  const rows = heatRows(gyms, res);
+  $('hms').innerHTML = gyms.map((g) => {
+    const cells = gridHtml([g], rows, res, (d, b, isNow) => {
+      const a = maps[g].get(d * 10000 + b);
+      const open = isOpen(g, d, b, res);
+      const nowc = isNow ? ' now' : '';
+      const where = `${DAYS[d]} ${range(b, res)}`;
+      if (!open && (!a || a.avg === 0)) return `<div class="c closed${nowc}" data-tip="${esc(`<b>${name(g)}</b> · ${where}<br>Closed`)}"></div>`;
+      if (!a) return `<div class="c nodata${nowc}" data-tip="${esc(`<b>${name(g)}</b> · ${where}<br>No readings yet`)}"></div>`;
+      const c = seqColor(a.avg / top);
+      const tip = `<b>${name(g)}</b> · ${where}<br>Average <b>${pct(a.avg)}</b><br>${a.n} reading${a.n === 1 ? '' : 's'}, range ${a.min}–${a.max}%`;
+      return `<div class="c${nowc}" style="background:${rgb(c)};color:${inkOn(c)}" data-tip="${esc(tip)}">${state.numbers && res >= 30 ? Math.round(a.avg) : ''}</div>`;
+    });
+    return `<div class="hm"><h3><span class="sw" style="background:${color(g)}"></span>${esc(name(g))}${STAR.has(g) ? ' ★' : ''} <span class="hrs">${HOURS_TEXT[g] || '0–24'}</span></h3>${cells}</div>`;
+  }).join('');
+  const grad = `linear-gradient(90deg, ${[0, .25, .5, .75, 1].map((t) => rgb(seqColor(t))).join(',')})`;
+  $('hm-legend').innerHTML = `<span class="scale">0%<span class="bar" style="background:${grad}"></span>${top}%</span>
+    <span><span class="lg-box c closed" style="height:10px"></span>Closed</span>
+    <span><span class="lg-box c nodata" style="height:10px"></span>No readings</span>
+    <label class="toggle"><input type="checkbox" id="numbers" ${state.numbers ? 'checked' : ''}> Show numbers${res === 15 ? ' (1 h or 30 min only)' : ''}</label>`;
+  $('numbers').onchange = (e) => { state.numbers = e.target.checked; update(); };
+}
+
+function renderDiff() {
+  const gyms = state.gyms;
+  if (gyms.length !== 2) { $('diff-card').hidden = true; return; }
+  $('diff-card').hidden = false;
+  const [A, B] = gyms, res = state.res, recs = periodRecs();
+  const ma = agg(recs, A, res), mb = agg(recs, B, res);
+  let maxAbs = 0; const diffs = new Map();
+  for (const [k, a] of ma) { const b = mb.get(k); if (b) { const d = a.avg - b.avg; diffs.set(k, { d, a, b }); maxAbs = Math.max(maxAbs, Math.abs(d)); } }
+  const lim = Math.max(10, Math.ceil(maxAbs / 5) * 5);
+  $('diff-title').textContent = `Which one is emptier: ${name(A)} or ${name(B)}?`;
+  $('diff-note').textContent = `Difference in average occupancy (${name(A)} minus ${name(B)}) for each slot. Blue: go to ${name(A)}. Red: go to ${name(B)}. Gray: about the same.`;
+  const rows = heatRows(gyms, res);
+  $('diff').innerHTML = `<div class="hm">${gridHtml(gyms, rows, res, (d, b, isNow) => {
+    const x = diffs.get(d * 10000 + b); const nowc = isNow ? ' now' : '';
+    const where = `${DAYS[d]} ${range(b, res)}`;
+    if (!x) {
+      const closed = !isOpen(A, d, b, res) || !isOpen(B, d, b, res);
+      return `<div class="c ${closed ? 'closed' : 'nodata'}${nowc}" data-tip="${esc(`${where}<br>${closed ? 'One gym closed' : 'Not enough readings'}`)}"></div>`;
+    }
+    const c = divColor(x.d / lim);
+    const better = Math.abs(x.d) < 3 ? 'About the same' : `${name(x.d < 0 ? A : B)} emptier by ${Math.round(Math.abs(x.d))} points`;
+    const tip = `${where}<br><b>${better}</b><br>${name(A)} ${pct(x.a.avg)} · ${name(B)} ${pct(x.b.avg)}`;
+    return `<div class="c${nowc}" style="background:${rgb(c)};color:${inkOn(c)}" data-tip="${esc(tip)}">${state.numbers && res >= 30 ? Math.round(x.d) : ''}</div>`;
+  })}</div>`;
+  const grad = `linear-gradient(90deg, ${[-1, -.5, 0, .5, 1].map((t) => rgb(divColor(t))).join(',')})`;
+  $('diff-legend').innerHTML = `<span class="scale">${esc(name(A))} emptier by ${lim}<span class="bar" style="background:${grad}"></span>${esc(name(B))} emptier by ${lim}</span>`;
+}
+
+function renderBest() {
+  const res = state.res, recs = periodRecs(), from = state.btFrom * 60, to = state.btTo * 60;
+  const cand = [];
+  for (const g of state.gyms) {
+    for (const [k, a] of agg(recs, g, res)) {
+      const d = Math.floor(k / 10000), b = k % 10000;
+      if (!state.btDays.includes(d) || b < from || b + res > to || !isOpen(g, d, b, res)) continue;
+      cand.push({ g, d, b, a });
+    }
+  }
+  cand.sort((x, y) => x.a.avg - y.a.avg || y.a.n - x.a.n);
+  const top = cand.slice(0, 10);
+  if (!state.gyms.length) { $('bt').innerHTML = '<tr><td class="muted">Pick at least one gym above.</td></tr>'; return; }
+  if (!top.length) { $('bt').innerHTML = '<tr><td class="muted">No readings in this window yet.</td></tr>'; return; }
+  $('bt').innerHTML = `<tr><th>#</th><th>When</th><th>Gym</th><th class="num">Avg</th><th class="barcell"></th><th class="num">Readings</th></tr>` +
+    top.map((x, i) => `<tr><td class="muted">${i + 1}</td><td>${DAYS[x.d]} ${range(x.b, res)}</td>
+      <td><span class="sw" style="background:${color(x.g)}"></span> ${esc(name(x.g))}</td>
+      <td class="num"><b>${pct(x.a.avg)}</b></td>
+      <td class="barcell"><div class="hbar" style="width:${Math.max(2, x.a.avg)}%"></div></td>
+      <td class="num">${x.a.n}${x.a.n < 3 ? ' <span class="muted">· few</span>' : ''}</td></tr>`).join('');
+}
+
+function renderTypical() {
+  const wrap = $('td'), res = state.res, gyms = state.gyms, recs = periodRecs();
+  const now = bpNow();
+  const day = state.tdDay == null ? now.day : state.tdDay;
+  if (!gyms.length) { wrap.innerHTML = '<p class="muted">Pick at least one gym above.</p>'; $('td-legend').innerHTML = ''; return; }
+  const W = Math.max(320, wrap.clientWidth), H = 280, M = { l: 36, r: gyms.length <= 4 ? 84 : 14, t: 12, b: 26 };
+  const iw = W - M.l - M.r, ih = H - M.t - M.b;
+  const isToday = day === now.day;
+  const todays = isToday ? DATA.recs.filter((r) => r.date === now.date) : [];
+  const typRecs = recs.filter((r) => !(isToday && r.date === now.date));
+  const series = gyms.map((g) => {
+    const m = agg(typRecs, g, res, (r) => r.day === day);
+    const pts = [];
+    for (let b = 0; b < 1440; b += res) { const a = m.get(day * 10000 + b); pts.push(a && isOpen(g, day, b, res) ? { b, y: a.avg, n: a.n } : { b, y: null }); }
+    const dots = todays.filter((r) => r.v[g] != null && isOpen(g, day, r.min, 15)).map((r) => ({ m: r.min, y: r.v[g] }));
+    return { g, pts, dots };
+  });
+  let max = 0; for (const s of series) { for (const p of s.pts) if (p.y != null) max = Math.max(max, p.y); for (const d of s.dots) max = Math.max(max, d.y); }
+  const yMax = Math.max(20, Math.ceil(max / 10) * 10);
+  const x = (m) => M.l + (m / 1440) * iw, y = (v) => M.t + ih - (v / yMax) * ih;
+  const mid = res / 2;
+  let svg = `<svg width="${W}" height="${H}" role="img" aria-label="Typical ${DAYS[day]} occupancy">`;
+  for (let v = 0; v <= yMax; v += yMax > 60 ? 20 : 10) svg += `<line x1="${M.l}" x2="${M.l + iw}" y1="${y(v)}" y2="${y(v)}" stroke="var(${v === 0 ? '--axis' : '--grid'})"/><text x="${M.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`;
+  for (let h = 0; h <= 24; h += 3) svg += `<text x="${x(h * 60)}" y="${H - 6}" text-anchor="middle">${String(h).padStart(2, '0')}</text>`;
+  if (isToday) svg += `<line x1="${x(now.min)}" x2="${x(now.min)}" y1="${M.t}" y2="${M.t + ih}" stroke="var(--axis)"/><text x="${x(now.min) + 4}" y="${M.t + 10}">now</text>`;
+  const labels = [];
+  for (const s of series) {
+    let d = '', pen = false;
+    for (const p of s.pts) { if (p.y == null) { pen = false; continue; } d += (pen ? 'L' : 'M') + x(p.b + mid).toFixed(1) + ' ' + y(p.y).toFixed(1); pen = true; }
+    svg += `<path d="${d}" fill="none" stroke="${color(s.g)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const solo = s.pts.filter((p, i) => p.y != null && (s.pts[i - 1] || {}).y == null && (s.pts[i + 1] || {}).y == null);
+    for (const p of solo) svg += `<circle cx="${x(p.b + mid)}" cy="${y(p.y)}" r="2.5" fill="${color(s.g)}"/>`;
+    for (const p of s.dots) svg += `<circle cx="${x(p.m)}" cy="${y(p.y)}" r="4" fill="${color(s.g)}" stroke="var(--surface)" stroke-width="2"/>`;
+    const lastP = s.pts.filter((p) => p.y != null).pop();
+    if (lastP) labels.push({ g: s.g, y: y(lastP.y) });
+  }
+  if (gyms.length <= 4) {
+    labels.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < labels.length; i++) labels[i].y = Math.max(labels[i].y, labels[i - 1].y + 14);
+    for (const l of labels) svg += `<text class="dl" x="${M.l + iw + 8}" y="${l.y + 4}">${esc(name(l.g))}</text>`;
+  }
+  svg += `<line id="xh" y1="${M.t}" y2="${M.t + ih}" stroke="var(--ink2)" visibility="hidden"/>`;
+  svg += `<rect x="${M.l}" y="${M.t}" width="${iw}" height="${ih}" fill="transparent" id="hit"/></svg>`;
+  wrap.innerHTML = svg;
+  const anyData = series.some((s) => s.pts.some((p) => p.y != null) || s.dots.length);
+  if (!anyData) wrap.insertAdjacentHTML('beforeend', `<p class="muted">No ${DAYS[day]} readings in this period yet.</p>`);
+  $('td-note').textContent = `Average occupancy through a typical ${DAYS[day]}${isToday ? ". Dots show today's actual readings." : '.'}`;
+  $('td-legend').innerHTML = gyms.map((g) => `<span><span class="lg-box" style="background:${color(g)}"></span>${esc(name(g))}</span>`).join('') +
+    (isToday ? '<span>Line = typical · Dot = today</span>' : '');
+
+  const hit = wrap.querySelector('#hit'), xh = wrap.querySelector('#xh'), tip = $('tip');
+  hit.onmousemove = (e) => {
+    const r = hit.getBoundingClientRect();
+    const m = ((e.clientX - r.left) / r.width) * 1440;
+    const b = Math.min(1440 - res, Math.max(0, Math.floor(m / res) * res));
+    xh.setAttribute('x1', x(b + mid)); xh.setAttribute('x2', x(b + mid)); xh.setAttribute('visibility', 'visible');
+    const rows = series.map((s) => {
+      const p = s.pts[b / res];
+      const todayV = s.dots.filter((d) => d.m >= b && d.m < b + res).map((d) => d.y);
+      const t = todayV.length ? ` · today ${todayV[todayV.length - 1]}%` : '';
+      return `<div class="row"><span class="sw" style="background:${color(s.g)}"></span>${esc(name(s.g))}: <b>${p && p.y != null ? pct(p.y) : '–'}</b>${t}</div>`;
+    }).join('');
+    showTip(e, `<b>${DAYS[day]} ${range(b, res)}</b>${rows}`);
+  };
+  hit.onmouseleave = () => { xh.setAttribute('visibility', 'hidden'); hideTip(); };
+}
+
+function renderOverview() {
+  const recs = periodRecs(), last = DATA.recs[DATA.recs.length - 1];
+  const order = DATA.gyms.filter((g) => STAR.has(g)).concat(DATA.gyms.filter((g) => !STAR.has(g)));
+  const rowsHtml = order.map((g) => {
+    const m = agg(recs, g, 60);
+    let sum = 0, n = 0, lo = null, hi = null;
+    for (const [k, a] of m) {
+      const d = Math.floor(k / 10000), b = k % 10000;
+      if (!isOpen(g, d, b, 60)) continue;
+      sum += a.sum; n += a.n;
+      if (!lo || a.avg < lo.a.avg) lo = { d, b, a };
+      if (!hi || a.avg > hi.a.avg) hi = { d, b, a };
+    }
+    const slot = (s) => s ? `${DAYS[s.d]} ${hhmm(s.b)} · ${pct(s.a.avg)}` : '–';
+    const now = last.v[g];
+    return `<tr class="${STAR.has(g) ? 'hi' : ''}"><td><span class="sw" style="background:${color(g)}"></span> ${esc(name(g))}${STAR.has(g) ? ' ★' : ''}</td>
+      <td class="num">${now == null ? '–' : now + '%'}</td><td class="num">${n ? pct(sum / n) : '–'}</td>
+      <td>${slot(lo)}</td><td>${slot(hi)}</td><td class="muted">${HOURS_TEXT[g] || '0–24'}</td></tr>`;
+  }).join('');
+  $('ov').innerHTML = `<tr><th>Gym</th><th class="num">Now</th><th class="num">Average</th><th>Quietest hour</th><th>Busiest hour</th><th>Hours</th></tr>${rowsHtml}`;
+}
+
+/* ---------- tooltip ---------- */
+function showTip(e, html) {
+  const tip = $('tip'); tip.innerHTML = html; tip.style.display = 'block';
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let left = e.clientX + 14, top = e.clientY + 14;
+  if (left + w > innerWidth - 8) left = e.clientX - w - 14;
+  if (top + h > innerHeight - 8) top = e.clientY - h - 14;
+  tip.style.left = left + 'px'; tip.style.top = top + 'px';
+}
+function hideTip() { $('tip').style.display = 'none'; }
+document.addEventListener('mouseover', (e) => { const c = e.target.closest('[data-tip]'); if (c) showTip(e, c.dataset.tip); else if (!e.target.closest('#hit')) hideTip(); });
+document.addEventListener('mousemove', (e) => { const c = e.target.closest('[data-tip]'); if (c) showTip(e, c.dataset.tip); });
+document.addEventListener('click', (e) => { const c = e.target.closest('[data-tip]'); if (c) showTip(e, c.dataset.tip); }); // tap on mobile
+
+/* ---------- main ---------- */
+function update() {
+  if (!DATA) return;
+  saveState();
+  renderControls();
+  if (!DATA.recs.length) return;
+  renderStatus(); renderTiles(); renderHeatmaps(); renderDiff(); renderBest(); renderTypical(); renderOverview();
+}
+
+// ?demo = made-up data to preview the layout. Never mixed with real data.
+const DEMO = new URLSearchParams(location.search).has('demo');
+function demoCsv() {
+  const lines = [['time_utc', 'date', 'weekday', 'time'].concat(ORDER).join(',')];
+  const scale = { lotus: 1, onlygirls: 0.9, gym: 1.1, candyland: 0.6, candy: 0.8, corner: 0.75, crush: 0.5, spirit: 1.05 };
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const now = Date.now();
+  for (let t = Math.floor((now - 28 * 864e5) / 9e5) * 9e5; t <= now; t += 9e5) {
+    const loc = new Date(t + 36e5);
+    const day = (loc.getUTCDay() + 6) % 7, min = loc.getUTCHours() * 60 + loc.getUTCMinutes(), h = min / 60;
+    const curve = day >= 5
+      ? 10 + 45 * Math.exp(-((h - 11) ** 2) / 8) + 30 * Math.exp(-((h - 17) ** 2) / 6)
+      : 8 + 40 * Math.exp(-((h - 7.5) ** 2) / 1.5) + 60 * Math.exp(-((h - 18.5) ** 2) / 3) + 15 * Math.exp(-((h - 12.5) ** 2) / 1);
+    const vals = ORDER.map((g) => isOpen(g, day, min, 15) ? Math.max(0, Math.min(100, Math.round(curve * scale[g] * (day === 0 ? 1.15 : day === 4 ? 0.85 : 1) + (rnd() - 0.5) * 12))) : 0);
+    lines.push([new Date(t).toISOString().slice(0, 16) + 'Z', loc.toISOString().slice(0, 10), DAYS[day], hhmm(min)].concat(vals).join(','));
+  }
+  return lines.join('\n');
+}
+
+async function load() {
+  try {
+    DATA = parse(DEMO ? demoCsv() : await fetchCsv());
+    state.gyms = state.gyms.filter((g) => DATA.gyms.includes(g));
+    update();
+  } catch (e) {
+    $('status').textContent = 'Could not load data. Try again in a minute.';
+  }
+}
+
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => DATA && renderTypical(), 150); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', update);
+setInterval(load, 5 * 60 * 1000);
+load();
+</script>
+</body>
+</html>
